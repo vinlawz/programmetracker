@@ -31,8 +31,11 @@ export function LoginPage() {
         <p className="mb-6 text-sm text-slate-500">Sign in to continue</p>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Email</label>
+            <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-slate-700">
+              Email
+            </label>
             <input
+              id="login-email"
               type="email"
               required
               value={email}
@@ -41,8 +44,11 @@ export function LoginPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Password</label>
+            <label htmlFor="login-password" className="mb-1 block text-sm font-medium text-slate-700">
+              Password
+            </label>
             <input
+              id="login-password"
               type="password"
               required
               value={password}

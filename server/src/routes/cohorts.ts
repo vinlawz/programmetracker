@@ -22,7 +22,7 @@ cohortsRouter.get("/:id", async (req, res) => {
     where: { id: String(req.params.id) },
     include: {
       programme: { include: { modules: { orderBy: { order: "asc" } } } },
-      students: true,
+      students: { include: { user: { select: { email: true } } } },
       sessions: { orderBy: { date: "asc" } },
     },
   });

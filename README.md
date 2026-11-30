@@ -65,6 +65,55 @@ npm run dev               # starts the app on http://localhost:5173
 
 The Vite dev server proxies `/api` requests to `http://localhost:4000`, so run both servers together.
 
+## Testing
+
+```powershell
+cd server
+npm test           # vitest + supertest against a disposable prisma/test.db (auto-created/removed)
+
+cd client
+npm test           # vitest + Testing Library
+```
+
+## Deployment
+
+This app is two separate deployables, and they're deployed to two different platforms **on purpose**:
+
+- **Client → [Vercel](https://vercel.com)**: a static Vite build, which is exactly what Vercel is built for.
+- **Server → [Render](https://render.com)** (or any host with a persistent disk, e.g. Railway/Fly.io/a VPS):
+  the API uses SQLite, a local file database. Vercel's serverless functions have an ephemeral, non-shared
+  filesystem, so SQLite **cannot** work there - writes would be lost or inconsistent between invocations.
+  Render's web services run as a normal long-lived Node process with an attached persistent disk, so the
+  existing SQLite + Prisma setup works unmodified, with no risky database migration required.
+
+### Server on Render
+
+A [`render.yaml`](./render.yaml) blueprint is included at the repo root. In the Render dashboard, choose
+"New > Blueprint" and point it at this repo; it will provision a web service rooted at `server/` with a
+1GB persistent disk mounted at `/var/data` for `dev.db`. You'll be prompted to set the secret env vars:
+
+- `JWT_SECRET` - any long random string.
+- `CORS_ORIGIN` - the client's deployed URL (e.g. `https://your-app.vercel.app`), so the API only accepts
+  browser requests from your frontend.
+
+> **Cost note:** Render's Free compute plan does not support persistent disks, so it can't reliably keep
+> the SQLite file between deploys/restarts. The blueprint uses the smallest paid plan (`0.5c-512mb`,
+> currently ~$7/month) instead. If you want to stay on Render's free tier, you'd need to migrate the
+> database to a managed Postgres instance first (see "Protecting your data" below).
+
+After the first deploy, open a shell on the Render service and run `npm run db:seed` once to create the
+sample admin/student accounts (then change the admin password via the app, or edit `seed.ts` first).
+
+### Client on Vercel
+
+Import this repo into Vercel and set the project's **Root Directory** to `client`. Vercel auto-detects the
+Vite framework preset; [`client/vercel.json`](./client/vercel.json) adds an SPA rewrite so client-side
+routes (e.g. `/admin/cohorts/:id`) work on a hard refresh. Set one environment variable in the Vercel
+project settings:
+
+- `VITE_API_URL` - the Render service's URL (e.g. `https://tech-tracking-api.onrender.com`, no trailing
+  slash/`/api`). Leave this unset for local dev, where Vite's proxy already forwards `/api` to `localhost:4000`.
+
 ## Protecting your data
 
 - **Back up the database regularly**: run `npm run db:backup` in `server/` to copy `prisma/dev.db` into

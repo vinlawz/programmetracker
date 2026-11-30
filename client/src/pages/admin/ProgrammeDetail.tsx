@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../api/client";
+import { getErrorMessage } from "../../api/errors";
 import type { Programme } from "../../types";
 
 export function ProgrammeDetail() {
@@ -28,15 +29,20 @@ export function ProgrammeDetail() {
       });
       setModuleTitle("");
       load();
-    } catch {
-      setError("Could not add module");
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not add module"));
     }
   };
 
   const removeModule = async (id: string) => {
     if (!confirm("Delete this module? This also removes related progress records.")) return;
-    await api.delete(`/modules/${id}`);
-    load();
+    setError(null);
+    try {
+      await api.delete(`/modules/${id}`);
+      load();
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not delete module"));
+    }
   };
 
   const addCohort = async (e: FormEvent) => {
@@ -46,8 +52,19 @@ export function ProgrammeDetail() {
       await api.post("/cohorts", { name: cohortName, programmeId });
       setCohortName("");
       load();
-    } catch {
-      setError("Could not add cohort");
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not add cohort"));
+    }
+  };
+
+  const removeCohort = async (id: string) => {
+    if (!confirm("Delete this cohort? This also removes its students, sessions, attendance, and progress records.")) return;
+    setError(null);
+    try {
+      await api.delete(`/cohorts/${id}`);
+      load();
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not delete cohort"));
     }
   };
 
@@ -104,10 +121,16 @@ export function ProgrammeDetail() {
           <h2 className="mb-3 text-lg font-semibold text-slate-900">Cohorts</h2>
           <ul className="mb-4 divide-y">
             {programme.cohorts?.map((c) => (
-              <li key={c.id} className="py-2 text-sm">
+              <li key={c.id} className="flex items-center justify-between py-2 text-sm">
                 <Link to={`/admin/cohorts/${c.id}`} className="text-slate-900 hover:underline">
                   {c.name}
                 </Link>
+                <button
+                  onClick={() => removeCohort(c.id)}
+                  className="text-xs text-red-600 hover:underline"
+                >
+                  Delete
+                </button>
               </li>
             ))}
             {(programme.cohorts?.length ?? 0) === 0 && (

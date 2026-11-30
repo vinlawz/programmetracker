@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: tech-tracking-api
+    runtime: node
+    rootDir: server
+    # Persistent disks (required to keep the SQLite file across deploys/restarts) are not
+    # available on Render's Free compute plan - this needs at least the smallest paid plan.
+    plan: 0.5c-512mb
+    region: oregon
+    buildCommand: npm install && npm run prisma:generate && npm run build
+    # `prisma migrate deploy` applies pending migrations without the interactive prompts
+    # `migrate dev` uses - safe to run on every boot since it's a no-op when up to date.
+    startCommand: npx prisma migrate deploy && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        value: file:/var/data/dev.db
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+    disk:
+      name: tech-tracking-data
+      mountPath: /var/data
+      sizeGB: 1

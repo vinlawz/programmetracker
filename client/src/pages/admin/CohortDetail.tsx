@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../api/client";
+import { getErrorMessage } from "../../api/errors";
 import type {
   AttendanceStatus,
   Cohort,
@@ -38,12 +39,18 @@ export function CohortDetail() {
   // Attendance marking state
   const [selectedSessionId, setSelectedSessionId] = useState("");
   const [attendanceDraft, setAttendanceDraft] = useState<Record<string, AttendanceStatus>>({});
+  const [attendanceMessage, setAttendanceMessage] = useState<{ type: "success" | "error"; text: string } | null>(
+    null
+  );
 
   // Progress marking state
   const [selectedModuleId, setSelectedModuleId] = useState("");
   const [progressDraft, setProgressDraft] = useState<
     Record<string, { status: ProgressStatus; score: string }>
   >({});
+  const [progressMessage, setProgressMessage] = useState<{ type: "success" | "error"; text: string } | null>(
+    null
+  );
 
   const load = () => {
     if (!cohortId) return;
@@ -75,8 +82,8 @@ export function CohortDetail() {
       setCreateLogin(false);
       setPassword("");
       load();
-    } catch {
-      setError("Could not add student. Check the fields (password needs 6+ characters for a login).");
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not add student. Check the fields (password needs 6+ characters for a login)."));
     }
   };
 
@@ -88,15 +95,20 @@ export function CohortDetail() {
       setImportResult(`Imported ${data.imported} students.`);
       setCsv("");
       load();
-    } catch {
-      setImportResult("Import failed. Check the CSV format (header: firstName,lastName,email,phone).");
+    } catch (err) {
+      setImportResult(getErrorMessage(err, "Import failed. Check the CSV format (header: firstName,lastName,email,phone)."));
     }
   };
 
   const removeStudent = async (id: string) => {
     if (!confirm("Remove this student from the cohort?")) return;
-    await api.delete(`/students/${id}`);
-    load();
+    setError(null);
+    try {
+      await api.delete(`/students/${id}`);
+      load();
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not remove student"));
+    }
   };
 
   const addSession = async (e: FormEvent) => {
@@ -107,32 +119,56 @@ export function CohortDetail() {
       setSessionDate("");
       setSessionTopic("");
       load();
-    } catch {
-      setError("Could not add session");
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not add session"));
+    }
+  };
+
+  const removeSession = async (id: string) => {
+    if (!confirm("Delete this session? This also removes its attendance records.")) return;
+    setError(null);
+    try {
+      await api.delete(`/sessions/${id}`);
+      if (selectedSessionId === id) setSelectedSessionId("");
+      load();
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not delete session"));
     }
   };
 
   const submitAttendance = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedSessionId) return;
+    setAttendanceMessage(null);
     const records = students.map((s) => ({
       studentId: s.id,
       status: attendanceDraft[s.id] ?? "PRESENT",
     }));
-    await api.post("/attendance", { sessionId: selectedSessionId, records });
-    alert("Attendance saved.");
+    try {
+      await api.post("/attendance", { sessionId: selectedSessionId, records });
+      setAttendanceMessage({ type: "success", text: "Attendance saved." });
+      load();
+    } catch (err) {
+      setAttendanceMessage({ type: "error", text: getErrorMessage(err, "Could not save attendance") });
+    }
   };
 
   const submitProgress = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedModuleId) return;
+    setProgressMessage(null);
     const records = students.map((s) => ({
       studentId: s.id,
       status: progressDraft[s.id]?.status ?? "NOT_STARTED",
       score: progressDraft[s.id]?.score ? Number(progressDraft[s.id].score) : undefined,
     }));
-    await api.post("/progress", { moduleId: selectedModuleId, records });
-    alert("Progress saved.");
+    try {
+      await api.post("/progress", { moduleId: selectedModuleId, records });
+      setProgressMessage({ type: "success", text: "Progress saved." });
+      load();
+    } catch (err) {
+      setProgressMessage({ type: "error", text: getErrorMessage(err, "Could not save progress") });
+    }
   };
 
   if (!cohort) return <p className="text-slate-500">Loading...</p>;
@@ -275,6 +311,20 @@ export function CohortDetail() {
           </form>
 
           <h3 className="mb-2 text-sm font-semibold text-slate-700">Take attendance</h3>
+          {sessions.length > 0 && (
+            <ul className="mb-3 max-h-28 divide-y overflow-y-auto rounded border border-slate-100 text-xs">
+              {sessions.map((s) => (
+                <li key={s.id} className="flex items-center justify-between px-2 py-1">
+                  <span>
+                    {new Date(s.date).toLocaleDateString()} {s.topic ? `- ${s.topic}` : ""}
+                  </span>
+                  <button onClick={() => removeSession(s.id)} className="text-red-600 hover:underline">
+                    Delete
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <select
             value={selectedSessionId}
             onChange={(e) => setSelectedSessionId(e.target.value)}
@@ -318,6 +368,11 @@ export function CohortDetail() {
               <button className="w-full rounded bg-slate-900 py-2 text-sm font-medium text-white hover:bg-slate-800">
                 Save attendance
               </button>
+              {attendanceMessage && (
+                <p className={`text-sm ${attendanceMessage.type === "success" ? "text-green-600" : "text-red-600"}`}>
+                  {attendanceMessage.text}
+                </p>
+              )}
             </form>
           )}
         </div>
@@ -401,6 +456,11 @@ export function CohortDetail() {
             <button className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
               Save progress
             </button>
+            {progressMessage && (
+              <p className={`text-sm ${progressMessage.type === "success" ? "text-green-600" : "text-red-600"}`}>
+                {progressMessage.text}
+              </p>
+            )}
           </form>
         )}
       </div>

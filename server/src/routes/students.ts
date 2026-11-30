@@ -1,6 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma";
 import { requireAuth, requireRole } from "../middleware/auth";
 
@@ -65,13 +66,16 @@ async function createStudentWithOptionalLogin(data: z.infer<typeof studentSchema
   return prisma.student.create({ data: { ...rest, cohortId } });
 }
 
-studentsRouter.post("/", async (req, res) => {
+studentsRouter.post("/", async (req, res, next) => {
   const parsed = studentSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
   try {
     const student = await createStudentWithOptionalLogin(parsed.data);
     res.status(201).json(student);
   } catch (err) {
+    // Let the centralized handler translate Prisma errors (e.g. duplicate email) into
+    // a clean response; only our own validation errors are handled here.
+    if (err instanceof Prisma.PrismaClientKnownRequestError) return next(err);
     res.status(400).json({ error: (err as Error).message });
   }
 });

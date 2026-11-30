@@ -1,7 +1,12 @@
 import axios from "axios";
 
+// In local dev, Vite proxies "/api" to the backend (see vite.config.ts), so the relative
+// path works as-is. In production the client and server are typically deployed separately
+// (e.g. client on Vercel, server on Render), so VITE_API_URL must point at the full API origin.
+const baseURL = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : "/api";
+
 export const api = axios.create({
-  baseURL: "/api",
+  baseURL,
 });
 
 // Attach the JWT (if present) to every outgoing request.
