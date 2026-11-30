@@ -1,0 +1,10 @@
+node_modules
+dist
+# Keep environment variables out of version control
+.env
+
+# Local SQLite database files - never commit real data
+prisma/*.db
+prisma/*.db-journal
+backups/
+
