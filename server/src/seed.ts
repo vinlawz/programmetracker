@@ -5,6 +5,14 @@ import { prisma } from "./prisma";
 // Seeds one admin account plus a sample programme/cohort/module/student so the
 // app is immediately usable after `npm run db:seed`. Safe to re-run (idempotent).
 async function main() {
+  if (process.argv.includes("--if-empty")) {
+    const existingUsers = await prisma.user.count();
+    if (existingUsers > 0) {
+      console.log("Database already seeded; skipping.");
+      return;
+    }
+  }
+
   const adminEmail = "admin@example.com";
   const adminPassword = "ChangeMe123!";
 
