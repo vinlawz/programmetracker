@@ -1,0 +1,126 @@
+// Tech Tracking System - PostgreSQL Prisma schema for serverless/cloud deployment (e.g. Vercel + Neon)
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  STUDENT
+}
+
+enum ProgressStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(STUDENT)
+  student      Student?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Programme {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  cohorts     Cohort[]
+  modules     Module[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Cohort {
+  id          String    @id @default(cuid())
+  name        String
+  startDate   DateTime?
+  endDate     DateTime?
+  programme   Programme @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+  programmeId String
+  students    Student[]
+  sessions    Session[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Student {
+  id         String       @id @default(cuid())
+  firstName  String
+  lastName   String
+  email      String?      @unique
+  phone      String?
+  cohort     Cohort       @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  cohortId   String
+  user       User?        @relation(fields: [userId], references: [id])
+  userId     String?      @unique
+  progress   Progress[]
+  attendance Attendance[]
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+}
+
+model Module {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  order       Int        @default(0)
+  programme   Programme  @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+  programmeId String
+  progress    Progress[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Session {
+  id         String       @id @default(cuid())
+  cohort     Cohort       @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  cohortId   String
+  date       DateTime
+  topic      String?
+  attendance Attendance[]
+  createdAt  DateTime     @default(now())
+}
+
+model Progress {
+  id          String         @id @default(cuid())
+  student     Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentId   String
+  module      Module         @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  moduleId    String
+  status      ProgressStatus @default(NOT_STARTED)
+  score       Float?
+  completedAt DateTime?
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([studentId, moduleId])
+}
+
+model Attendance {
+  id        String           @id @default(cuid())
+  student   Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentId String
+  session   Session          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sessionId String
+  status    AttendanceStatus @default(PRESENT)
+  createdAt DateTime         @default(now())
+
+  @@unique([studentId, sessionId])
+}

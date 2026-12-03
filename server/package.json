@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
+    "vercel-build": "npx prisma generate --schema=prisma/schema.postgres.prisma && npm run build",
     "start": "node dist/index.js",
     "prisma:migrate": "prisma migrate dev",
     "prisma:generate": "prisma generate",
+    "db:push:pg": "prisma db push --schema=prisma/schema.postgres.prisma",
     "db:seed": "tsx src/seed.ts",
     "db:backup": "node scripts/backup-db.js",
     "test": "vitest run",

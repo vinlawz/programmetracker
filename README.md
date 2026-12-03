@@ -77,16 +77,32 @@ npm test           # vitest + Testing Library
 
 ## Deployment
 
-This app is two separate deployables, and they're deployed separately **on purpose**:
+This app is two separate deployables:
 
-- **Client → [Vercel](https://vercel.com)**: a static Vite build, which is exactly what Vercel is built for.
-- **Server → [Coolify](https://coolify.io) or [Render](https://render.com)** (or any host with a persistent volume, e.g. Railway/Fly.io/a VPS):
-  the API uses SQLite, a local file database. Vercel's serverless functions have an ephemeral, non-shared
-  filesystem, so SQLite **cannot** work there - writes would be lost or inconsistent between invocations.
-  Coolify (with a persistent volume) or Render's paid web services run as a normal long-lived Node process
-  with attached persistent storage, so the existing SQLite + Prisma setup works unmodified.
+- **Client → [Vercel](https://vercel.com)**: a static Vite build.
+- **Server → [Vercel](https://vercel.com) + Free Postgres (e.g. [Neon](https://neon.tech) / [Supabase](https://supabase.com)) ($0)**, OR **[Coolify](https://coolify.io) / [Render](https://render.com)** (if you have a VPS/persistent disk for SQLite).
 
-### Server on Coolify (Recommended)
+### Server on Vercel + Free Postgres ($0, No VPS Required)
+
+`server/api/index.ts`, `server/vercel.json`, and `server/prisma/schema.postgres.prisma` allow deploying
+the Express API on Vercel Serverless Functions backed by any free PostgreSQL database (like Neon or Supabase),
+while keeping SQLite for zero-setup local development and tests:
+
+1. Create a free PostgreSQL database (e.g. on Neon or Vercel Storage/Marketplace) and copy its `DATABASE_URL`.
+2. Deploy `server/` to Vercel (`vercel --prod` from `server/`) with environment variables:
+   - `DATABASE_URL` — your Postgres connection string.
+   - `JWT_SECRET` — any long random string.
+   - `CORS_ORIGIN` — your Vercel client URL (e.g. `https://programmetracker.vercel.app`).
+3. Push the Postgres schema and seed once from `server/`:
+   ```powershell
+   $env:DATABASE_URL="postgresql://..."
+   npm run db:push:pg
+   npx prisma generate --schema=prisma/schema.postgres.prisma
+   npm run db:seed
+   ```
+4. Set `VITE_API_URL` on the client Vercel project to your server's Vercel URL and redeploy the client.
+
+### Server on Coolify (if you have a VPS)
 
 A production [`server/Dockerfile`](./server/Dockerfile) is included for Coolify:
 
