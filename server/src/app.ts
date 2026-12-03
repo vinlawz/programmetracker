@@ -15,8 +15,14 @@ import { meRouter } from "./routes/me";
 // local dev server (index.ts), serverless deployments (api/index.ts), and tests (supertest).
 export function createApp() {
   const app = express();
-  const allowedOrigin = process.env.CORS_ORIGIN;
-  app.use(cors(allowedOrigin ? { origin: allowedOrigin } : undefined));
+  const rawOrigin = process.env.CORS_ORIGIN;
+  const allowedOrigins = rawOrigin
+    ? rawOrigin
+        .split(",")
+        .map((o) => o.trim().replace(/\/+$/, ""))
+        .filter(Boolean)
+    : [];
+  app.use(cors(allowedOrigins.length > 0 ? { origin: allowedOrigins } : undefined));
   app.use(express.json());
 
   app.get("/api/health", (_req, res) => res.json({ ok: true }));

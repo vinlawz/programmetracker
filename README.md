@@ -77,14 +77,28 @@ npm test           # vitest + Testing Library
 
 ## Deployment
 
-This app is two separate deployables, and they're deployed to two different platforms **on purpose**:
+This app is two separate deployables, and they're deployed separately **on purpose**:
 
 - **Client → [Vercel](https://vercel.com)**: a static Vite build, which is exactly what Vercel is built for.
-- **Server → [Render](https://render.com)** (or any host with a persistent disk, e.g. Railway/Fly.io/a VPS):
+- **Server → [Coolify](https://coolify.io) or [Render](https://render.com)** (or any host with a persistent volume, e.g. Railway/Fly.io/a VPS):
   the API uses SQLite, a local file database. Vercel's serverless functions have an ephemeral, non-shared
   filesystem, so SQLite **cannot** work there - writes would be lost or inconsistent between invocations.
-  Render's web services run as a normal long-lived Node process with an attached persistent disk, so the
-  existing SQLite + Prisma setup works unmodified, with no risky database migration required.
+  Coolify (with a persistent volume) or Render's paid web services run as a normal long-lived Node process
+  with attached persistent storage, so the existing SQLite + Prisma setup works unmodified.
+
+### Server on Coolify (Recommended)
+
+A production [`server/Dockerfile`](./server/Dockerfile) is included for Coolify:
+
+1. In Coolify, add a **New Resource → Application (Public/Private Git Repository)** pointing to this repo.
+2. Set **Build Pack** to `Dockerfile`, **Base Directory** to `/server`, and **Ports Exposes** to `4000`.
+3. Under **Storages**, add a persistent volume mounted at `/var/data` (keeps `dev.db` across redeploys).
+4. Under **Environment Variables**, set:
+   - `JWT_SECRET` — any long random string.
+   - `CORS_ORIGIN` — your Vercel URL (e.g. `https://your-app.vercel.app`).
+   - (`DATABASE_URL=file:/var/data/dev.db` and `PORT=4000` are already set as defaults in the Dockerfile.)
+5. Deploy, then open the Coolify container **Terminal** once and run `npm run db:seed` to create the
+   sample admin/student accounts (change the admin password right away).
 
 ### Server on Render
 
